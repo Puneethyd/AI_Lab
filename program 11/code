@@ -1,0 +1,332 @@
+
+import re
+
+# Step 1: Eliminate implications and biconditionals
+def eliminate_implications(F):
+    if F[0] == 'atom':
+        return F
+
+    if F[0] == 'not':
+        return ('not', eliminate_implications(F[1]))
+
+    if F[0] in ('forall', 'exists'):
+        return (F[0], F[1], eliminate_implications(F[2]))
+
+    op, A, B = F
+
+    A = eliminate_implications(A)
+    B = eliminate_implications(B)
+
+    if op == 'implies':
+        return ('or', ('not', A), B)
+
+    if op == 'iff':
+        return ('and',
+                ('or', ('not', A), B),
+                ('or', ('not', B), A))
+
+    return (op, A, B)
+
+
+# Step 2: Move negations inward
+def move_negations(F, neg=False):
+    op = F[0]
+
+    if op == 'atom':
+        return ('not', F) if neg else F
+
+    if op == 'not':
+        return move_negations(F[1], not neg)
+
+    if op in ('forall', 'exists'):
+        if neg:
+            op = 'exists' if op == 'forall' else 'forall'
+        return (op, F[1], move_negations(F[2], neg))
+
+    A = move_negations(F[1], neg)
+    B = move_negations(F[2], neg)
+
+    if neg:
+        op = 'or' if op == 'and' else 'and'
+
+    return (op, A, B)
+
+
+# Step 3: Standardize variables apart
+def standardize(F, used=None):
+    if used is None:
+        used = set()
+
+    op = F[0]
+
+    if op == 'atom':
+        return F
+
+    if op == 'not':
+        return ('not', standardize(F[1], used))
+
+    if op in ('forall', 'exists'):
+        var = F[1]
+        new_var = var
+        i = 1
+
+        while new_var in used:
+            new_var = var + str(i)
+            i += 1
+
+        used.add(new_var)
+
+        body = F[2]
+        if new_var != var:
+            body = replace_variable(body, var, new_var)
+
+        return (op, new_var, standardize(body, used))
+
+    return (op, standardize(F[1], used),
+            standardize(F[2], used))
+
+
+def replace_variable(F, old, new):
+    op = F[0]
+
+    if op == 'atom':
+        return ('atom', re.sub(
+            r'\b' + re.escape(old) + r'\b', new, F[1]))
+
+    if op == 'not':
+        return ('not', replace_variable(F[1], old, new))
+
+    if op in ('forall', 'exists'):
+        if F[1] == old:
+            return F
+        return (op, F[1], replace_variable(F[2], old, new))
+
+    return (op, replace_variable(F[1], old, new),
+            replace_variable(F[2], old, new))
+
+
+# Step 4: Move quantifiers to the front
+def move_quantifiers(F):
+    op = F[0]
+
+    if op in ('forall', 'exists'):
+        prefix, matrix = move_quantifiers(F[2])
+        return [(op, F[1])] + prefix, matrix
+
+    if op in ('and', 'or'):
+        p1, A = move_quantifiers(F[1])
+        p2, B = move_quantifiers(F[2])
+        return p1 + p2, (op, A, B)
+
+    return [], F
+
+
+# Step 5: Skolemization
+def skolemize(F, universals=None, counter=None):
+    if universals is None:
+        universals = []
+
+    if counter is None:
+        counter = [0]
+
+    op = F[0]
+
+    if op == 'atom':
+        return F
+
+    if op == 'not':
+        return ('not', skolemize(F[1], universals, counter))
+
+    if op == 'exists':
+        counter[0] += 1
+        name = "c" + str(counter[0])
+
+        if universals:
+            name = "f" + str(counter[0]) + "(" + ",".join(universals) + ")"
+
+        return skolemize(
+            replace_variable(F[2], F[1], name),
+            universals, counter
+        )
+
+    if op == 'forall':
+        return skolemize(F[2], universals + [F[1]], counter)
+
+    return (op,
+            skolemize(F[1], universals, counter),
+            skolemize(F[2], universals, counter))
+
+
+# Step 6: Distribute OR over AND
+def distribute(F):
+    if F[0] == 'atom' or F[0] == 'not':
+        return F
+
+    op = F[0]
+
+    A = distribute(F[1])
+    B = distribute(F[2])
+
+    if op == 'or':
+        if A[0] == 'and':
+            return distribute((
+                'and',
+                ('or', A[1], B),
+                ('or', A[2], B)
+            ))
+
+        if B[0] == 'and':
+            return distribute((
+                'and',
+                ('or', A, B[1]),
+                ('or', A, B[2])
+            ))
+
+    return (op, A, B)
+
+
+# Step 7: Display the expression
+def display(F):
+    op = F[0]
+
+    if op == 'atom':
+        return F[1]
+
+    if op == 'not':
+        return '¬' + display(F[1])
+
+    if op in ('forall', 'exists'):
+        symbol = '∀' if op == 'forall' else '∃'
+        return symbol + F[1] + ' ' + display(F[2])
+
+    symbol = ' ∧ ' if op == 'and' else ' ∨ '
+
+    return '(' + display(F[1]) + symbol + display(F[2]) + ')'
+
+
+# Complete CNF conversion
+def convert_to_cnf(F):
+    F = eliminate_implications(F)
+    F = move_negations(F)
+    F = standardize(F)
+
+    prefix, F = move_quantifiers(F)
+
+    F = skolemize(F)
+    F = distribute(F)
+
+    return display(F)
+
+
+# Parser for first-order logic expressions
+def tokenize(s):
+    pattern = r'->|↔|∀|∃|¬|∧|∨|[A-Za-z_]\w*|[(),]'
+    return re.findall(pattern, s)
+
+
+def parse(tokens):
+    pos = [0]
+
+    def expression():
+        return biconditional()
+
+    def biconditional():
+        A = implication()
+        while pos[0] < len(tokens) and tokens[pos[0]] == '↔':
+            pos[0] += 1
+            A = ('iff', A, implication())
+        return A
+
+    def implication():
+        A = disjunction()
+        if pos[0] < len(tokens) and tokens[pos[0]] == '->':
+            pos[0] += 1
+            return ('implies', A, implication())
+        return A
+
+    def disjunction():
+        A = conjunction()
+        while pos[0] < len(tokens) and tokens[pos[0]] == '∨':
+            pos[0] += 1
+            A = ('or', A, conjunction())
+        return A
+
+    def conjunction():
+        A = unary()
+        while pos[0] < len(tokens) and tokens[pos[0]] == '∧':
+            pos[0] += 1
+            A = ('and', A, unary())
+        return A
+
+    def unary():
+        if pos[0] >= len(tokens):
+            raise ValueError("Incomplete expression")
+
+        t = tokens[pos[0]]
+
+        if t == '¬':
+            pos[0] += 1
+            return ('not', unary())
+
+        if t in ('∀', '∃'):
+            pos[0] += 1
+            var = tokens[pos[0]]
+            pos[0] += 1
+            op = 'forall' if t == '∀' else 'exists'
+            return (op, var, unary())
+
+        if t == '(':
+            pos[0] += 1
+            A = expression()
+            if tokens[pos[0]] != ')':
+                raise ValueError("Missing closing bracket")
+            pos[0] += 1
+            return A
+
+        name = tokens[pos[0]]
+        pos[0] += 1
+
+        if pos[0] < len(tokens) and tokens[pos[0]] == '(':
+            start = pos[0]
+            depth = 0
+
+            while pos[0] < len(tokens):
+                if tokens[pos[0]] == '(':
+                    depth += 1
+                elif tokens[pos[0]] == ')':
+                    depth -= 1
+                    if depth == 0:
+                        pos[0] += 1
+                        break
+                pos[0] += 1
+
+            name += ''.join(tokens[start:pos[0]])
+
+        return ('atom', name)
+
+    result = expression()
+
+    if pos[0] != len(tokens):
+        raise ValueError("Invalid expression")
+
+    return result
+
+
+# All five test cases
+test_cases = [
+    "P(x) -> Q(x)",
+    "¬(P(x) ∧ Q(x))",
+    "∀x ∃y Loves(x, y)",
+    "∀x (P(x) -> ∃y (Q(y) ∧ R(x, y)))",
+    "P(x) ↔ Q(x)"
+]
+
+# Execute all test cases
+for i, test in enumerate(test_cases):
+    print("\nTest Case", i + 1)
+    print("Input :", test)
+
+    formula = parse(tokenize(test))
+    result = convert_to_cnf(formula)
+
+    print("CNF   :", result)
