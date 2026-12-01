@@ -1,0 +1,74 @@
+
+# Alpha-Beta Pruning
+
+def alpha_beta(node, depth, alpha, beta, maximizing):
+
+    # Base condition
+    if depth == 0:
+        return node
+
+    if maximizing:
+
+        best = float('-inf')
+
+        for child in node:
+
+            value = alpha_beta(
+                child, depth - 1,
+                alpha, beta, False
+            )
+
+            best = max(best, value)
+            alpha = max(alpha, best)
+
+            # Pruning condition
+            if alpha >= beta:
+                break
+
+        return best
+
+    else:
+
+        best = float('inf')
+
+        for child in node:
+
+            value = alpha_beta(
+                child, depth - 1,
+                alpha, beta, True
+            )
+
+            best = min(best, value)
+            beta = min(beta, best)
+
+            # Pruning condition
+            if beta <= alpha:
+                break
+
+        return best
+
+
+# Test Cases
+test_cases = [
+    [[3, 5], [6, 9]],
+    [[2, 4], [7, 8]],
+    [[5, 6], [3, 9]],
+    [[1, 2], [3, 4]],
+    [[8, 6], [7, 9]]
+]
+
+
+# Execute all test cases
+for i, tree in enumerate(test_cases):
+
+    result = alpha_beta(
+        tree,
+        2,
+        float('-inf'),
+        float('inf'),
+        True
+    )
+
+    print("\nTest Case", i + 1)
+    print("Game Tree:", tree)
+    print("Optimal Value:", result)
