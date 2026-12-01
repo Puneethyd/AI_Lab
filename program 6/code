@@ -1,0 +1,100 @@
+
+import random
+import math
+
+# Objective function
+def objective(x):
+    return (x - 3) ** 2
+
+
+# Simulated Annealing Algorithm
+def simulated_annealing(initial_state, initial_temperature,
+                        cooling_rate, minimum_temperature,
+                        maximum_iterations, seed):
+
+    random.seed(seed)
+
+    current_state = initial_state
+    current_cost = objective(current_state)
+
+    best_state = current_state
+    best_cost = current_cost
+
+    temperature = initial_temperature
+
+    for iteration in range(maximum_iterations):
+
+        if temperature <= minimum_temperature:
+            break
+
+        # Generate a neighbouring state
+        candidate_state = current_state + random.uniform(-1, 1)
+
+        candidate_cost = objective(candidate_state)
+
+        # Calculate change in cost
+        delta = candidate_cost - current_cost
+
+        accepted = False
+
+        # Accept if candidate has lower cost
+        if delta < 0:
+            accepted = True
+
+        else:
+            # Calculate probability of accepting worse solution
+            probability = math.exp(-delta / temperature)
+
+            if random.random() < probability:
+                accepted = True
+
+        # Update current state if accepted
+        if accepted:
+            current_state = candidate_state
+            current_cost = candidate_cost
+
+            # Update best state
+            if current_cost < best_cost:
+                best_state = current_state
+                best_cost = current_cost
+
+        # Reduce temperature
+        temperature = temperature * cooling_rate
+
+    return best_state, best_cost
+
+
+# Test Cases
+test_cases = [
+    (3, 100, 0.95, 0.01, 500, 1),
+    (-5, 100, 0.95, 0.01, 500, 42),
+    (9, 100, 0.95, 0.01, 500, 7),
+    (0, 1, 0.9, 0.01, 500, 10),
+    (10, 100, 0.5, 0.01, 100, 21)
+]
+
+
+# Execute all test cases
+for i, test in enumerate(test_cases, start=1):
+
+    initial_state = test[0]
+    initial_temperature = test[1]
+    cooling_rate = test[2]
+    minimum_temperature = test[3]
+    maximum_iterations = test[4]
+    seed = test[5]
+
+    best_state, best_cost = simulated_annealing(
+        initial_state,
+        initial_temperature,
+        cooling_rate,
+        minimum_temperature,
+        maximum_iterations,
+        seed
+    )
+
+    print("Test Case:", i)
+    print("Initial State:", initial_state)
+    print("Best State (x):", f"{best_state:.6f}")
+    print("Minimum Function Value:", f"{best_cost:.8f}")
+    print("----------------------------------")
