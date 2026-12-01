@@ -1,0 +1,116 @@
+
+# Iterative Deepening Search (IDS)
+
+# Depth Limited Search
+def depth_limited_search(node, goal, graph, limit, path):
+
+    # Check whether goal is found
+    if node == goal:
+        return path + [node]
+
+    # Check depth limit
+    if limit == 0:
+        return "CUTOFF"
+
+    cutoff_occurred = False
+
+    # Explore all children
+    for child in graph[node]:
+
+        # Avoid revisiting nodes in current path
+        if child not in path:
+
+            result = depth_limited_search(
+                child,
+                goal,
+                graph,
+                limit - 1,
+                path + [node]
+            )
+
+            # If solution is found
+            if isinstance(result, list):
+                return result
+
+            # Check whether cutoff occurred
+            if result == "CUTOFF":
+                cutoff_occurred = True
+
+    if cutoff_occurred:
+        return "CUTOFF"
+
+    return "FAILURE"
+
+
+# Iterative Deepening Search
+def iterative_deepening_search(initial, goal, graph, max_depth):
+
+    # Increase depth limit one by one
+    for depth in range(max_depth + 1):
+
+        print("\nSearching at depth limit:", depth)
+
+        result = depth_limited_search(
+            initial,
+            goal,
+            graph,
+            depth,
+            []
+        )
+
+        # Check whether goal is found
+        if isinstance(result, list):
+            print("\nGoal Found!")
+            print("Solution Path:", " -> ".join(result))
+            print("Solution Depth:", len(result) - 1)
+            return result
+
+    print("\nGoal not found within maximum depth", max_depth)
+    return None
+
+
+# Main Program
+print("ITERATIVE DEEPENING SEARCH")
+
+initial = input("Enter initial state: ")
+goal = input("Enter goal state: ")
+
+max_depth = int(input("Enter maximum depth: "))
+
+n = int(input("Enter number of nodes: "))
+
+graph = {}
+
+print("\nEnter the children of each node.")
+print("If a node has no children, enter -")
+
+for i in range(n):
+
+    node = input("Enter node name: ")
+    children = input("Enter children: ")
+
+    if children == "-":
+        graph[node] = []
+    else:
+        graph[node] = children.split()
+
+# Ensure all child nodes are present in graph
+for children in list(graph.values()):
+    for child in children:
+        if child not in graph:
+            graph[child] = []
+
+# Validate input
+if initial not in graph:
+    print("Invalid initial state!")
+
+elif goal not in graph:
+    print("Goal node is not present in the graph.")
+
+else:
+    iterative_deepening_search(
+        initial,
+        goal,
+        graph,
+        max_depth
+    )
