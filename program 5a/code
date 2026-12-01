@@ -1,0 +1,139 @@
+
+import heapq
+
+# A* Search Algorithm
+def a_star(graph, heuristic, start, goal):
+
+    if start not in graph:
+        return "Invalid start node!"
+
+    if goal not in graph:
+        return "Goal node does not exist!"
+
+    for node in graph:
+        if node not in heuristic:
+            return "Heuristic value missing for " + node
+
+    priority_queue = []
+
+    g = {node: float("inf") for node in graph}
+    parent = {node: None for node in graph}
+
+    g[start] = 0
+
+    heapq.heappush(
+        priority_queue,
+        (heuristic[start], start)
+    )
+
+    while priority_queue:
+
+        current_f, current = heapq.heappop(priority_queue)
+
+        if current_f != g[current] + heuristic[current]:
+            continue
+
+        if current == goal:
+
+            path = []
+            node = goal
+
+            while node is not None:
+                path.append(node)
+                node = parent[node]
+
+            path.reverse()
+
+            return (
+                "Goal Found!\n"
+                + "Optimal Path: " + " -> ".join(path)
+                + "\nTotal Cost: " + str(g[goal])
+            )
+
+        for neighbour, cost in graph[current].items():
+
+            tentative_g = g[current] + cost
+
+            if tentative_g < g[neighbour]:
+
+                g[neighbour] = tentative_g
+                parent[neighbour] = current
+
+                f = tentative_g + heuristic[neighbour]
+
+                heapq.heappush(
+                    priority_queue,
+                    (f, neighbour)
+                )
+
+    return "No path exists!"
+
+
+# Base Graph
+graph = {
+    'A': {'B': 1, 'C': 2, 'H': 7},
+    'B': {'D': 4, 'E': 6},
+    'C': {'F': 3, 'G': 2},
+    'D': {'E': 7},
+    'E': {},
+    'F': {'H': 1},
+    'G': {'H': 2},
+    'H': {}
+}
+
+# Heuristic Values
+heuristic = {
+    'A': 5,
+    'B': 3,
+    'C': 4,
+    'D': 2,
+    'E': 6,
+    'F': 3,
+    'G': 1,
+    'H': 0
+}
+
+
+# Test Case 6 Graph
+graph6 = {
+    'A': {'B': 2},
+    'B': {'A': 2},
+    'C': {}
+}
+
+heuristic6 = {
+    'A': 2,
+    'B': 1,
+    'C': 0
+}
+
+
+# All Test Cases
+test_cases = [
+    (1, graph, heuristic, 'A', 'H'),
+    (2, graph, heuristic, 'A', 'A'),
+    (3, graph, heuristic, 'A', 'D'),
+    (4, graph, heuristic, 'A', 'F'),
+    (5, graph, heuristic, 'A', 'Z'),
+    (6, graph6, heuristic6, 'A', 'C'),
+    (7, graph, heuristic, 'A', 'H'),
+    (8, graph, heuristic, 'X', 'H')
+]
+
+
+# Execute All Test Cases
+print("========== A* SEARCH ALGORITHM ==========")
+
+for number, gph, h, start, goal in test_cases:
+
+    print("\n========== TEST CASE", number, "==========")
+
+    print("Start Node:", start)
+    print("Goal Node:", goal)
+
+    result = a_star(gph, h, start, goal)
+
+    print("\nOutput:")
+    print(result)
+
+    print("========================================")
